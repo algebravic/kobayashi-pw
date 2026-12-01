@@ -34,6 +34,7 @@ packages = ["src/kobayashi_pw"]
 "src/C/kcw.c" = "kobayashi_pw/_csrc/kcw.c"
 "src/C/bab.c" = "kobayashi_pw/_csrc/bab.c"
 "src/C/fullcount.c" = "kobayashi_pw/_csrc/fullcount.c"
+"src/C/optcount.c" = "kobayashi_pw/_csrc/optcount.c"
 "src/C/edgelist.h" = "kobayashi_pw/_csrc/edgelist.h"
 "src/C/dsl_rt.h" = "kobayashi_pw/_csrc/dsl_rt.h"
 "src/C/dsl_engine.h" = "kobayashi_pw/_csrc/dsl_engine.h"

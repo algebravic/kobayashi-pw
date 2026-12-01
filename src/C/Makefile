@@ -1,4 +1,4 @@
-all: kpw kpw2 kcw kpw2_192 bab kpw2_512 fullcount kopt
+all: kpw kpw2 kcw kpw2_192 bab kpw2_512 fullcount kopt optcount
 
 kpw: kpw.c
 	$(CC) -O3 -march=native -Wall -Wextra -o $@ $<
@@ -22,4 +22,7 @@ fullcount: fullcount.c
 	$(CC) -O3 -march=native -Wall -Wextra -o $@ $<
 
 kopt: kopt.c
+	$(CC) -O3 -march=native -Wall -Wextra -o $@ $< -lm
+
+optcount: optcount.c edgelist.h
 	$(CC) -O3 -march=native -Wall -Wextra -o $@ $< -lm

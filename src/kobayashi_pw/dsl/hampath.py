@@ -22,7 +22,7 @@ from . import lemma
 from .ir import (FULL, N, SetE, bigunion, card, comp_sum, isum, param, real, rexp, rmax, rpow, single,
                  table, where, width, nverts)
 from .problem import Problem
-from ..orders import BELL, WORK_FEATURES
+from ..orders import BELL, EDGE_BOUND, EDGE_BOUND_K, WORK_FEATURES
 
 LOGBELL = [math.log(b) for b in BELL]
 
@@ -90,7 +90,22 @@ def add_loglin(P: Problem, name: str = "work", pname: str = "beta") -> Problem:
     return P.secondary(step, name=name, by=lemma.pareto_monotone)
 
 
-def hampath_costs(greedy2: bool = False, costs=("v2", "v7", "work")) -> Problem:
+def add_edges(P: Problem, name: str = "edges") -> Problem:
+    """Edge bound (additive): B(c1, c2) * m(nb), as orders.make_model_edges.
+    c1, c2 = frontier vertices of F(T) with 1, >= 2 neighbours in T; nb = |N(v) ∩ T|."""
+    P.table("ebound", [x for row in EDGE_BOUND for x in row])
+
+    def step(T, v):
+        F0 = frontier(T)
+        c1 = isum(F0, lambda u: where(card(N(u) & T) == 1, 1, 0))
+        c2 = isum(F0, lambda u: where(card(N(u) & T) >= 2, 1, 0))
+        nb = card(N(v) & T)
+        m = 1 + nb + (nb * (nb - 1)) // 2
+        return table("ebound", c1 * EDGE_BOUND_K + c2) * real(m), 0.0, 0.0
+    return P.secondary(step, name=name, by=lemma.additive)
+
+
+def hampath_costs(greedy2: bool = False, costs=("v2", "v7", "work", "edges")) -> Problem:
     """vertex_separation with the hampath secondary costs attached."""
     from .specs import vertex_separation
     P = vertex_separation(greedy2)
@@ -100,4 +115,6 @@ def hampath_costs(greedy2: bool = False, costs=("v2", "v7", "work")) -> Problem:
         add_v7(P)
     if "work" in costs:
         add_loglin(P)
+    if "edges" in costs:
+        add_edges(P)
     return P

@@ -223,6 +223,7 @@ class StepFeatures:
     e_bag: int           # edges inside the frontier
     comp_sizes: tuple[int, ...]   # component sizes of G[frontier]
     frontier: int        # mask
+    prefix: int = 0      # mask of the tau prefix T before v is placed
 
 
 def _components(nin: Sequence[int], F: int) -> tuple[int, ...]:
@@ -273,7 +274,8 @@ def tau_block_features(g: Graph, S_after: int, sigma_block: Sequence[int]) -> li
         for u in _bits(F_after):
             e2 += (nin[u] & F_after).bit_count()
         feats.append(StepFeatures(T_before.bit_count(), v, fw, F_before.bit_count(), n_back,
-                                  n_elim, e2 // 2, _components(nin, F_after), F_after))
+                                  n_elim, e2 // 2, _components(nin, F_after), F_after,
+                                  T_before))
         T_before, F_before = T_after, F_after
     return feats
 
@@ -295,6 +297,76 @@ Model = Callable[[StepFeatures, int], tuple[float, float, float]]   # (feat, pw)
 def model_v2(f: StepFeatures, pw: int) -> tuple[float, float, float]:
     """hampath paper V2: sum_s 2^nb (fw/pw)^2 + 0.001 * profile (additive)."""
     return 2.0 ** f.n_back * (f.fw / max(pw, 1)) ** 2 + 0.001 * f.fw, 0.0, 0.0
+
+
+# ---------------------------------------------------------------------------
+# Edge bound (hampath doc/state_model_design.md §7)
+# ---------------------------------------------------------------------------
+#
+# The work of a frontier-DP step is proportional to the number of edges of the
+# state graph it generates: (input state, set of back edges) pairs that survive.
+# At the step that places v after the prefix T (tau direction), with frontier
+# F = F(T),
+#     edges <= |L(T)| * m(nb),   m(k) = 1 + k + C(k, 2),   nb = |N(v) & T|,
+# because v takes at most two of its nb back edges.  |L(T)| is at most the
+# number of boundary data compatible with the degrees d(u) = |N(u) & T|:
+# u can have degree <= min(2, d(u)); the degree-1 vertices are paired or
+# dangling, with at most two dangling ends (pruning test D).  That number
+# depends only on c1 = #{u in F : d(u) = 1} and c2 = #{u in F : d(u) >= 2}:
+#     B(c1, c2) = sum_{i,j} C(c1,i) C(c2,j) 2^(c2-j) P(i+j),
+#     P(k) = sum_{e in {0,1,2}, e <= k, k-e even} C(k,e) (k-e-1)!!.
+# The step cost a = B(c1, c2) * m(nb) is additive, and its sum over the steps is
+# an upper bound on the total number of edges.
+
+EDGE_BOUND_K = 33        # c1, c2 <= 32: frontiers of width up to 32
+
+
+def _dfact(m: int) -> int:
+    r = 1
+    for i in range(m - 1, 0, -2):
+        r *= i
+    return r
+
+
+def _ends(k: int) -> int:
+    return sum(math.comb(k, e) * _dfact(k - e) for e in range(min(2, k) + 1) if (k - e) % 2 == 0)
+
+
+def edge_state_bound(c1: int, c2: int) -> int:
+    """Number of boundary data on a frontier with c1 vertices of prefix-degree 1 and c2
+    of prefix-degree >= 2 (vertices of prefix-degree 0 have degree 0), with at most two
+    dangling ends."""
+    return sum(math.comb(c1, i) * math.comb(c2, j) * 2 ** (c2 - j) * _ends(i + j)
+               for i in range(c1 + 1) for j in range(c2 + 1))
+
+
+EDGE_BOUND = [[float(edge_state_bound(c1, c2)) for c2 in range(EDGE_BOUND_K)]
+              for c1 in range(EDGE_BOUND_K)]
+
+
+def masks(nb: int) -> int:
+    """Back-edge subsets that can be valid: at most two edges at the new vertex."""
+    return 1 + nb + nb * (nb - 1) // 2
+
+
+def make_model_edges(g: Graph) -> Model:
+    """Additive edge bound: a = B(c1, c2) * m(nb) at each tau step (see above)."""
+    nin = g.nin
+    full = (1 << g.n) - 1
+
+    def model(f: StepFeatures, pw: int) -> tuple[float, float, float]:
+        T = f.prefix
+        F = T & _union_nin(nin, full & ~T)
+        c1 = c2 = 0
+        for u in _bits(F):
+            d = (nin[u] & T).bit_count()
+            if d == 1:
+                c1 += 1
+            elif d >= 2:
+                c2 += 1
+        nb = (nin[f.v] & T).bit_count()
+        return EDGE_BOUND[c1][c2] * masks(nb), 0.0, 0.0
+    return model
 
 
 def make_model_v7(expand_base: float = 1.55, density_alpha: float = 0.25) -> Model:

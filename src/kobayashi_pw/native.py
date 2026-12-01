@@ -1,4 +1,4 @@
-"""Compiled programs (kpw, kpw2, kopt, kcw, bab, fullcount), built on first use.
+"""Compiled programs (kpw, kpw2, kopt, kcw, bab, fullcount, optcount), built on first use.
 
 ``program(name, n)`` returns the path of an executable, compiling it from the
 C sources if needed.  The sources are found in (first match):
@@ -51,6 +51,7 @@ PROGRAMS: dict[str, Prog] = {
     "kcw": Prog("kcw.c"),
     "bab": Prog("bab.c"),
     "fullcount": Prog("fullcount.c"),
+    "optcount": Prog("optcount.c", libs=("-lm",), nmax=64),
 }
 
 

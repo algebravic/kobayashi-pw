@@ -34,7 +34,7 @@ The C programs (`src/C/edgelist.h`) and the Python reader (`kobayashi_pw.io.numb
 
 ### Building
 
-**No build step is needed.** The C programs (kpw, kpw2, kopt, kcw, bab, fullcount) are compiled on first use by `kobayashi_pw.native`, which works the same for a source tree, an editable install and an installed wheel.
+**No build step is needed.** The C programs (kpw, kpw2, kopt, kcw, bab, fullcount, optcount) are compiled on first use by `kobayashi_pw.native`, which works the same for a source tree, an editable install and an installed wheel.
 
 - **Sources.** The wheel ships the sources as `kobayashi_pw/_csrc`. In the repository they stay in `src/C`, and `pyproject.toml` (hatchling) maps them into the wheel.
 - **Compilation** uses `cc -O3 -march=native` (`$CC` overrides the compiler). The binary goes to `~/.cache/kobayashi_pw/bin/<key>/` (`$KPW_CACHE` overrides the location).
@@ -140,6 +140,10 @@ kpw2 takes the same flags as kpw, plus three extensions:
 Two other changes are internal. Rule-1 expansion is a worklist over the out-neighbours of newly closed vertices. The stack holds one item per set with a mask of the labels still to try. With `-t 1` the counts are identical to kpw.
 
 Design and measurements are in `doc/kpw2_design.md`.
+
+### optcount (`src/C/optcount.c`): number of minimum-width orderings
+
+Computes pw(G) and the exact number of vertex orderings of width pw(G), by a forward layer DP over feasible prefix sets that keeps two layers and multi-word counts (n ≤ 64). `optcount FILE`, or `optcount -s A-B` for the square-sum graphs (prints `n a(n)`). `-p P` starts the pw search at P (after checking that P−1 gives 0); `-k K` counts orderings of width ≤ K; `-l` adds pw and time. Design, verification and results: `doc/optcount.md`.
 
 ### Other widths
 
