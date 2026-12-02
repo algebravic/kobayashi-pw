@@ -120,10 +120,22 @@ static int64_t ht_find(bs S) {
 }
 
 /* ---------------- models ---------------- */
-static const double BELL[21] = {1, 1, 2, 5, 15, 52, 203, 877, 4140, 21147, 115975, 678570,
-    4213597, 27644437, 190899322, 1382958545, 10480142147.0, 82864869804.0,
-    682076806159.0, 5832742205057.0, 51724158235372.0};
-static double LOGBELL[21];
+/* log B_k for k = 0..BELL_MAX, from the Bell triangle in double precision
+   (B_64 ~ 1.7e65; relative error ~1e-14).  Sizes above BELL_MAX are clamped, as
+   in kobayashi_pw.orders.BELL (which was 20 until 2026-12-02).               */
+#define BELL_MAX 64
+static double LOGBELL[BELL_MAX + 1];
+static void init_logbell(void) {
+    double row[BELL_MAX + 2], nxt[BELL_MAX + 2];
+    int len = 1; row[0] = 1.0; LOGBELL[0] = 0.0;
+    for (int k = 1; k <= BELL_MAX; k++) {
+        nxt[0] = row[len - 1];
+        for (int i = 0; i < len; i++) nxt[i + 1] = nxt[i] + row[i];
+        len++;
+        for (int i = 0; i < len; i++) row[i] = nxt[i];
+        LOGBELL[k] = log(row[0]);
+    }
+}
 enum { M_V2, M_V7, M_LOGLIN };
 static int model = -1;
 static double expand_base = 1.55, density_alpha = 0.25;
@@ -147,7 +159,7 @@ static double comp_log_bell(bs F) {
             comp = bor(comp, nx); front = nx;
         }
         int sz = bpop(comp);
-        s += LOGBELL[sz < 20 ? sz : 20];
+        s += LOGBELL[sz < BELL_MAX ? sz : BELL_MAX];
         rest = bandn(rest, comp);
     }
     return s;
@@ -161,7 +173,7 @@ static step_t eval_model(int step, int v, int fw, int fw_before, int nb, int nel
         double q = (double)fw / (pw > 1 ? pw : 1);
         r.a = ldexp(1.0, nb) * q * q + 0.001 * fw; r.e = 0.0; r.k = 0.0;
     } else if (model == M_V7) {
-        double lbfw = LOGBELL[fw < 20 ? fw : 20];
+        double lbfw = LOGBELL[fw < BELL_MAX ? fw : BELL_MAX];
         double corr = exp(0.5 * ((logbell_comp > 0 ? logbell_comp : 0.0) - (lbfw > 0 ? lbfw : 0.0)));
         double q = (double)fw / (pw > 1 ? pw : 1);
         double fw_weight = q * q * corr;
@@ -289,7 +301,7 @@ int main(int argc, char **argv) {
     }
     if (model < 0 || !path) die("usage: kopt -m v2|v7|loglin [-b C] [-a A] [-B b0,..,b10] [-L max_labels] [-q] DAGFILE");
     if (model == M_LOGLIN && nbeta != NFEAT) die("loglin needs -B with 11 coefficients");
-    for (int i = 0; i <= 20; i++) LOGBELL[i] = log(BELL[i]);
+    init_logbell();
 
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);

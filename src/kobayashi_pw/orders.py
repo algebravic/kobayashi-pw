@@ -45,9 +45,23 @@ from typing import Callable, Hashable, Iterable, Sequence
 from .core import Graph, _bits, _union_nin, decide, expand, pathwidth
 from .io import _INT
 
-BELL = [1, 1, 2, 5, 15, 52, 203, 877, 4140, 21147, 115975, 678570, 4213597,
-        27644437, 190899322, 1382958545, 10480142147, 82864869804,
-        682076806159, 5832742205057, 51724158235372]
+def _bell_numbers(m: int) -> list[int]:
+    """B_0..B_m exactly (Bell triangle)."""
+    out, row = [1], [1]
+    for _ in range(m):
+        nxt = [row[-1]]
+        for x in row:
+            nxt.append(nxt[-1] + x)
+        row = nxt
+        out.append(row[0])
+    return out
+
+
+# Exact Bell numbers up to B_64.  Frontier and component sizes are clamped to 64
+# (the C programs handle at most 128 vertices, and pathwidths stay far below 64).
+# Until 2026-12-02 the table stopped at B_20, and hamiltonian's _dp_cost at B_15,
+# which made the two V7 implementations disagree at frontier width 16 (n = 77).
+BELL = _bell_numbers(64)
 
 
 # ---------------------------------------------------------------------------
